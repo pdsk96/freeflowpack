@@ -1,10 +1,10 @@
-# pi-freeflow
+# FreeFlowPack
 
 > 30 verified free models (plus dynamically discovered Kilo models) with up to 1M context. No API keys to manage. Add your own relays to spread requests across more IPs.
 
 Thin by design: a model list, a relay proxy, and a log. The host (`pi-ai`) handles thinking, normalization, and provider behavior.
 
-[![release](https://img.shields.io/github/v/release/trefeon/pi-freeflow?style=flat-square&color=00E5FF)](https://github.com/trefeon/pi-freeflow/releases/latest)
+[![release](https://img.shields.io/github/v/release/trefeon/freeflowpack?style=flat-square&color=00E5FF)](https://github.com/trefeon/freeflowpack/releases/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=flat-square)](https://opensource.org/licenses/MIT)
 [![Pi](https://img.shields.io/badge/Powered%20by-Pi-7c3aed?style=flat-square)](https://github.com/earendil-works/pi)
 [![Oh My Pi](https://img.shields.io/badge/Compatible-OMP-black?style=flat-square)](https://github.com/can1357/oh-my-pi)
@@ -21,28 +21,28 @@ Thin by design: a model list, a relay proxy, and a log. The host (`pi-ai`) handl
 | **Automatic fallback** | When every relay is cooling down, requests go direct to upstream instead of failing. | **$0** |
 | **Short model names** | Most models have a slash-free, colon-free alias, plus an optional `:effort` suffix for thinking depth. You type `freeflow/<name>` (including `cline-super-vl` for Cline). | **$0** |
 | **Shared local proxy** | One daemon on `127.0.0.1:28180` serves every session on the machine, so parallel subagents reuse it instead of opening their own connections. Loopback-only and token-gated: hosts send the token automatically, external tools read `~/.pi/agent/token`. | **$0** |
-| **Logs you can read** | `~/.pi/agent/pi-freeflow.log`, rotated at 10MB. Tail it with `/freeflow logs`. | **$0** |
+| **Logs you can read** | `~/.pi/agent/freeflowpack.log`, rotated at 10MB. Tail it with `/freeflow logs`. | **$0** |
 | **Tool-call diagnostics** | `~/.pi/agent/toolcall-audit.jsonl`, rotated at 5MB. One line per streamed turn that declared tools (and per non-streamed Chat Completions turn) — the calls it made, argument size and validity, finish reason, classified failure — plus one line per abandoned upstream attempt. Names, sizes and reasons only. | **$0** |
 
 ---
 
 ### Install
 
-pi-freeflow ships as a GitHub release tarball — the same asset `/freeflow update`
+FreeFlowPack ships as a GitHub release tarball — the same asset `/freeflow update`
 installs, so no registry account or npm session is involved.
 
 **As a host plugin (OMP / Pi) — GitHub release only:**
 ```bash
-curl -fL -o pi-freeflow.tgz https://github.com/trefeon/pi-freeflow/releases/latest/download/pi-freeflow.tgz
-tar -xzf pi-freeflow.tgz                  # extracts package/
+curl -fL -o freeflowpack.tgz https://github.com/trefeon/freeflowpack/releases/latest/download/freeflowpack.tgz
+tar -xzf freeflowpack.tgz                  # extracts package/
 omp plugin install ./package              # OMP, from the downloaded release
 pi install ./package                      # Pi, from the downloaded release
-# local dev checkout instead: omp plugin link /path/to/pi-freeflow
+# local dev checkout instead: omp plugin link /path/to/freeflowpack
 ```
 
 **Global install from the same release asset** (optional, still GitHub-only):
 ```bash
-npm i -g ./pi-freeflow.tgz    # or: bun add -g ./pi-freeflow.tgz
+npm i -g ./freeflowpack.tgz    # or: bun add -g ./freeflowpack.tgz
 ```
 
 > npm 12 refuses remote and git specifiers by default (`allow-remote`,
@@ -51,8 +51,40 @@ npm i -g ./pi-freeflow.tgz    # or: bun add -g ./pi-freeflow.tgz
 > the npm registry: all updates come from GitHub releases. `/freeflow update`
 > follows the same rule: it reads the newest GitHub release tag, downloads that
 > release's tarball, and installs it with npm or bun.
-> pi-freeflow is an extension loaded by the host, not a standalone CLI; it works
+> FreeFlowPack is an extension loaded by the host, not a standalone CLI; it works
 > on OMP and Pi only (they share the extension API).
+
+### Gateway — use free models from Claude Code, Codex, and OpenClaw
+
+The gateway serves the same free catalog (up to 1M context) on a loopback listener
+so agent CLIs can reach it with their native wire dialects:
+
+```bash
+# Start the gateway (the FreeFlowPack daemon starts on port 28180 automatically)
+npm run serve            # defaults: gateway 28181, daemon 28180
+# or from a release checkout:
+node --experimental-strip-types src/gateway-main.ts --port 28181 --daemon-port 28180
+```
+
+| Client | Wire API | Endpoint | Example config |
+|--------|----------|----------|----------------|
+| **Claude Code** | Anthropic Messages | `POST /v1/messages` | `ANTHROPIC_BASE_URL=http://127.0.0.1:28181` / `ANTHROPIC_AUTH_TOKEN=freeflow` / `ANTHROPIC_MODEL=nemotron-3.5-super-vl-free` |
+| **Codex** | OpenAI Responses | `POST /v1/responses` | `base_url = "http://127.0.0.1:28181/v1"` / `wire_api = "responses"` / `OPENAI_API_KEY=freeflow` |
+| **OpenClaw** | OpenAI Chat Completions | `POST /v1/chat/completions` | `baseUrl = "http://127.0.0.1:28181/v1"` / `apiKey = "freeflow"` |
+
+Model listing works for both dialects (`GET /v1/models`, plus `anthropic-version` header for Anthropic format).
+
+Other endpoints:
+
+| Endpoint | Method | What it returns |
+|----------|--------|-----------------|
+| `/health` | GET | Daemon connectivity (`ok`, `daemonConnected`, port, model count) |
+| `/metrics` | GET | Prometheus metrics (`gateway_requests_total`, `gateway_requests_by_status`, `gateway_uptime_seconds`, `gateway_models_count`) |
+| `/v1/messages/count_tokens` | POST | Anthropic token estimate (`input_tokens`) |
+
+Every turn is logged by the daemon (`~/.pi/agent/toolcall-audit.jsonl`) and routed through the relay pool when active.
+
+Full client setup instructions: [`docs/pages/clients.md`](/pages/clients.md).
 
 ### Pick a model
 
@@ -90,7 +122,7 @@ OpenCode Zen's free gate validates the `edit` slot against the CLI's own
 replace shape, answer `429 FreeUsageLimitError` on DeepSeek even though the
 model and the rest of the tools are healthy.
 
-pi-freeflow masks only the declaration. A caller-declared `edit` rides upstream
+FreeFlowPack masks only the declaration. A caller-declared `edit` rides upstream
 as `edit_file` with its untouched description and schema, and the `edit` slot is
 a cloaked CLI compat placeholder. A model call to `edit_file` is restored to
 `edit` before OMP dispatches it, so the hashline default and the replace, patch,
@@ -325,7 +357,7 @@ All eight talk the normal chat API. Hosts that prefer the responses API work too
 
 ```bash
 /freeflow logs
-cat ~/.pi/agent/pi-freeflow.log | tail -n 50
+cat ~/.pi/agent/freeflowpack.log | tail -n 50
 
 # full debug logging is on by default; `off` restores info level
 /freeflow debug on
@@ -377,11 +409,11 @@ once the last client disconnects and no client re-attaches within a short grace 
 To stop it manually, run `/freeflow kill`. The next freeflow use starts it again.
 
 **Why did my long session stop with a "reasoning was not issued to this caller" error?**
-The upstream backend signs each thinking block so only the backend that produced it can read it back. When a later turn reaches a different backend, the old blocks get rejected and the session stalls. pi-freeflow keeps each conversation on the relay that produced its thinking while that relay is healthy. When the relay has to change anyway (rate limit, relay removed, direct-mode switch), that turn is sent without the old thinking blocks so the new backend accepts it, and only the rejected blocks are dropped afterwards. Messages, tool calls, and tool results are always kept.
+The upstream backend signs each thinking block so only the backend that produced it can read it back. When a later turn reaches a different backend, the old blocks get rejected and the session stalls. FreeFlowPack keeps each conversation on the relay that produced its thinking while that relay is healthy. When the relay has to change anyway (rate limit, relay removed, direct-mode switch), that turn is sent without the old thinking blocks so the new backend accepts it, and only the rejected blocks are dropped afterwards. Messages, tool calls, and tool results are always kept.
 
 **Why is it installed from a GitHub release?**
 The release tarball is the distribution channel: it is the file you install and
-the file `/freeflow update` installs. pi-freeflow is an extension, not a
+the file `/freeflow update` installs. FreeFlowPack is an extension, not a
 standalone CLI, so the host (OMP or Pi) loads and runs it; a plain `npm install`
 only downloads the files. No registry account or npm session is needed at any
 point, and npm 12's default refusal of remote specifiers is why the tarball is
@@ -406,8 +438,8 @@ Contributions welcome: bug fixes, new relay platforms, model additions, docs imp
 #### Setup and verify
 
 ```bash
-git clone https://github.com/trefeon/pi-freeflow
-cd pi-freeflow
+git clone https://github.com/trefeon/freeflowpack
+cd freeflowpack
 pnpm install
 
 # run all three before opening a PR
@@ -464,10 +496,10 @@ test/
 
 #### Reporting issues
 
-Found a bug or want a feature? [Open an issue](https://github.com/trefeon/pi-freeflow/issues) with:
+Found a bug or want a feature? [Open an issue](https://github.com/trefeon/freeflowpack/issues) with:
 - What happened vs what you expected
 - Your relay setup (`/freeflow status` output helps)
-- Relevant logs (`/freeflow logs` or `~/.pi/agent/pi-freeflow.log`)
+- Relevant logs (`/freeflow logs` or `~/.pi/agent/freeflowpack.log`)
 
 ---
 
