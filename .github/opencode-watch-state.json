@@ -3,7 +3,7 @@
   "fileShas": {
     "identifier.ts": "77fc45a0401f03877521a6219e9691377e882a628826cc1489d51bc389c2f2fc",
     "session-id.ts": "cb946d9746d1a83ded98d673c68f1cd27e967035a0708fcd10fa764e61976571",
-    "zen.mdx": "3b8916ca396f8b39e99156e64ef56a55d32b9d162d35b8af14e8b1c7adcb3d3f"
+    "zen.mdx": "705f6f4d6a8f1b34e4693349444dc6da92a2ec7ab77dbb3a0254f1fee2cf8914"
   },
   "freeModels": [
     "big-pickle",
@@ -15,8 +15,7 @@
     "mimo-v2.6-flash-free",
     "muse-ember-1.1-free",
     "nemotron-3.5-lightning-free",
-    "nemotron-3.5-super-vl-free",
-    "subq-savant-1.4-free"
+    "nemotron-3.5-super-vl-free"
   ],
-  "lastChecked": "2026-12-22T10:58:05.559Z"
+  "lastChecked": "2026-12-24T11:09:00.204Z"
 }
